@@ -1,403 +1,653 @@
-
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>巴哈通知閱讀器</title>
-
 <style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  font-family: "Microsoft JhengHei", sans-serif;
-  background: #171a21;
-  color: #eee;
-}
-
-header {
-  height: 48px;
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  background: #252a34;
-  border-bottom: 1px solid #383e49;
-}
-
-header strong {
-  color: #f0ae59;
-  white-space: nowrap;
-}
-
-button {
-  background: #343b48;
-  color: white;
-  border: 0;
-  padding: 8px 12px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-button:hover {
-  background: #4a5668;
-}
-
-#status {
-  margin-left: auto;
-  font-size: 11px;
-  color: #f0ae59;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  position: relative;
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-#left {
-  width: 42%;
-  flex-shrink: 0;
-  border-right: 2px solid #383e49;
-  transition: width 0.2s ease;
-  overflow: hidden;
-}
-
-#right {
-  flex: 1;
-  min-width: 0;
-}
-
-.panel-title {
-  height: 36px;
-  min-height: 36px;
-  padding: 10px;
-  background: #20252e;
-  font-size: 13px;
-}
-
-webview {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  border: 0;
-  background: white;
-}
-
-#empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: #999;
-  text-align: center;
-  line-height: 2;
-}
-
-#diagnostic {
-  background: #20252e;
-  color: #ccc;
-  font-size: 11px;
-  padding: 9px;
-  max-height: 55px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-
-footer {
-  height: 26px;
-  min-height: 26px;
-  padding: 6px 10px;
-  background: #252a34;
-  color: #999;
-  font-size: 11px;
-}
-
-/* 收起通知欄 */
-body.sidebar-hidden #left {
-  display: none;
-}
-
-body.sidebar-hidden #right {
-  width: 100%;
-}
-
-/* 專注閱讀模式 */
-body.sidebar-hidden #diagnostic {
-  display: none;
-}
-
-#toggleSidebar {
-  background: #9b692f;
-  font-weight: bold;
-}
-
-#test {
-  background: #343b48;
-}
+:root { color-scheme: dark; font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #171a21; color: #eee; }
+button, input, select { font: inherit; }
+button { border: 0; border-radius: 5px; padding: 7px 10px; color: #f6f6f6; background: #343b48; cursor: pointer; white-space: nowrap; }
+button:hover { background: #4a5668; }
+button:disabled { opacity: .42; cursor: default; }
+button.active { background: #9b692f; }
+input, select { border: 1px solid #434b59; border-radius: 5px; padding: 7px 9px; background: #171b23; color: #eee; min-width: 0; }
+header { height: 48px; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #252a34; border-bottom: 1px solid #383e49; }
+header strong { color: #f0ae59; white-space: nowrap; }
+.app-actions { display: flex; align-items: center; gap: 8px; }
+#toggleControls { padding: 6px 9px; background: #3b4350; }
+body.controls-collapsed .app-actions, body.controls-collapsed .article-tools { display: none; }
+#status { margin-left: auto; min-width: 0; color: #f0ae59; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+main { flex: 1; min-height: 0; display: flex; position: relative; }
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#left { width: 42%; flex: 0 0 42%; overflow: hidden; }
+#right { flex: 1; min-width: 0; }
+#splitter { z-index: 2; width: 6px; flex: 0 0 6px; cursor: col-resize; background: #383e49; touch-action: none; }
+#splitter:hover, #splitter.dragging { background: #d3944c; }
+.panel-title { height: 36px; min-height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: #20252e; font-size: 13px; }
+.sidebar-tools { display: flex; align-items: center; gap: 7px; padding: 8px; border-bottom: 1px solid #303743; }
+#notificationFilter { flex: 1; width: 100px; }
+#reminder { width: 130px; }
+.tabs { display: flex; gap: 4px; padding: 6px 8px; background: #1d222b; }
+.tabs button { flex: 1; }
+#notificationPane, #libraryPane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+webview { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
+#libraryPane { display: none; overflow: auto; padding: 6px 8px; }
+.library-item { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 9px 10px; border: 1px solid #333b47; background: #232933; white-space: normal; }
+.library-row { display: flex; align-items: stretch; gap: 5px; }
+.library-row .library-item { flex: 1; width: auto; min-width: 0; }
+.remove-bookmark { align-self: center; padding: 7px 8px; color: #ffd2c9; background: #513532; font-size: 11px; }
+.library-item .item-title { display: block; font-weight: 600; line-height: 1.45; }
+.library-item .item-meta { display: block; margin-top: 5px; color: #aab2c0; font-size: 11px; line-height: 1.5; }
+.badge { display: inline-block; margin-right: 5px; padding: 1px 6px; border-radius: 10px; background: #31543b; color: #c9f2d0; }
+.badge.unread { background: #65471d; color: #ffe0a8; }
+.empty-list { padding: 24px 12px; text-align: center; color: #9ba3af; line-height: 1.8; }
+.dialog-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(0, 0, 0, .62); }
+.dialog-overlay[hidden] { display: none; }
+.bookmark-dialog { width: min(420px, 100%); padding: 18px; border: 1px solid #46505e; border-radius: 10px; background: #20252e; box-shadow: 0 16px 48px rgba(0, 0, 0, .48); }
+.bookmark-dialog h2 { margin: 0 0 14px; color: #f0ae59; font-size: 17px; }
+.bookmark-dialog label { display: block; margin: 10px 0; color: #c8ced8; font-size: 12px; }
+.bookmark-dialog input, .bookmark-dialog textarea { display: block; width: 100%; margin-top: 5px; }
+.bookmark-dialog textarea { min-height: 76px; resize: vertical; border: 1px solid #434b59; border-radius: 5px; padding: 8px 9px; background: #171b23; color: #eee; font: inherit; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 15px; }
+.dialog-actions #saveBookmark { background: #9b692f; }
+.article-heading { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.article-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; padding: 7px 8px; background: #1d222b; border-bottom: 1px solid #333b47; }
+.article-tools button { padding: 6px 8px; font-size: 12px; }
+.tool-divider { width: 1px; height: 22px; margin: 0 2px; background: #424a56; }
+#findBar { display: flex; align-items: center; gap: 5px; flex-basis: 100%; padding-top: 4px; }
+#findBar[hidden] { display: none; }
+#findInput { flex: 1; }
+#findResult { min-width: 60px; color: #abb3c0; font-size: 11px; }
+#empty { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #999; text-align: center; line-height: 2; }
+#empty .big { font-size: 42px; }
+#diagnostic { background: #20252e; color: #bdc4ce; font-size: 11px; padding: 8px 10px; max-height: 55px; overflow: auto; overflow-wrap: anywhere; }
+footer { height: 25px; min-height: 25px; padding: 6px 10px; background: #252a34; color: #999; font-size: 11px; }
+body.sidebar-hidden #left, body.sidebar-hidden #splitter { display: none; }
+body.sidebar-hidden #diagnostic { display: none; }
+#toggleSidebar { background: #9b692f; font-weight: 600; }
+@media (max-width: 1050px) { header { gap: 5px; padding: 0 7px; } header button { padding: 6px 8px; } #status { max-width: 130px; } }
 </style>
 </head>
-
 <body>
-
 <header>
-  <strong>🔔 巴哈閱讀器</strong>
-
-  <button id="toggleSidebar">◀ 收起通知</button>
-  <button id="refresh">↻ 更新</button>
-  <button id="home">通知首頁</button>
-  <button id="back">← 返回</button>
-
-  <span id="status">初始化中</span>
+  <strong>BahaReader</strong>
+  <button id="toggleControls" title="收起頂部與文章工具列">收起工具</button>
+  <button id="toggleSidebar" title="顯示或隱藏通知欄">隱藏通知</button>
+  <div class="app-actions">
+    <button id="refreshNotifications" title="手動更新通知">更新通知</button>
+    <button id="notificationHome" title="回到巴哈首頁">通知首頁</button>
+  </div>
+  <span id="status">準備中</span>
 </header>
 
 <main>
-
-<section id="left" class="panel">
-  <div class="panel-title">🔔 通知中心</div>
-
-  <webview
-    id="notifications"
-    partition="persist:baha-reader"
-    src="https://www.gamer.com.tw/">
-  </webview>
-</section>
-
-<section id="right" class="panel">
-  <div class="panel-title">📖 串文閱讀</div>
-
-  <div id="empty">
-    <div style="font-size:42px">📬</div>
-    <div>等待選擇通知</div>
-    <div>文章將顯示在這裡</div>
-  </div>
-
-  <webview
-    id="article"
-    partition="persist:baha-reader"
-    src="about:blank"
-    style="display:none">
-  </webview>
-
-  <div id="diagnostic">
-    等待文章網址
-  </div>
-</section>
-
+  <section id="left" class="panel">
+    <div class="panel-title"><span>通知與閱讀清單</span><span id="unreadCount"></span></div>
+    <div class="sidebar-tools">
+      <input id="notificationFilter" type="search" placeholder="篩選看板、作者或關鍵字" aria-label="篩選通知">
+      <select id="reminder" title="手動更新提醒">
+        <option value="0">不提醒更新</option>
+        <option value="30">每 30 分鐘提醒</option>
+        <option value="60">每 60 分鐘提醒</option>
+      </select>
+    </div>
+    <div class="tabs">
+      <button class="active" data-tab="notifications">通知</button>
+      <button data-tab="history">歷史</button>
+      <button data-tab="bookmarks">書籤</button>
+    </div>
+    <div id="notificationPane">
+      <webview id="notifications" partition="persist:baha-reader"></webview>
+    </div>
+    <div id="libraryPane"></div>
+  </section>
+  <div id="splitter" role="separator" aria-orientation="vertical" aria-label="調整通知欄寬度" tabindex="0"></div>
+  <section id="right" class="panel">
+    <div class="panel-title"><span>文章閱讀</span><span id="articleHeading" class="article-heading"></span></div>
+    <div class="article-tools">
+      <button id="back" title="返回">返回</button>
+      <button id="forward" title="前進">前進</button>
+      <button id="reloadArticle" title="重新載入文章">重載</button>
+      <button id="copyLink" title="複製文章連結">複製連結</button>
+      <button id="openExternal" title="用預設瀏覽器開啟">外部開啟</button>
+      <button id="bookmark" title="加入或移除書籤">收藏</button>
+      <span class="tool-divider"></span>
+      <button id="fontDown" title="縮小字體">字−</button>
+      <button id="fontUp" title="放大字體">字＋</button>
+      <button id="darkMode" title="切換文章深色樣式">深色</button>
+      <button id="hideAds" title="收合常見廣告區">收合廣告</button>
+      <button id="scrollTop" title="文章頂部">頂部</button>
+      <button id="scrollBottom" title="文章底部">底部</button>
+      <button id="toggleFind" title="文章內搜尋 (Ctrl/Cmd+F)">搜尋</button>
+      <div id="findBar" hidden>
+        <input id="findInput" type="search" placeholder="搜尋文章文字">
+        <button id="findPrevious">上一個</button>
+        <button id="findNext">下一個</button>
+        <button id="closeFind">關閉</button>
+        <span id="findResult"></span>
+      </div>
+    </div>
+    <div id="empty">
+      <div class="big">📖</div>
+      <div>從左側通知開啟一篇串文</div>
+      <div>文章歷史、書籤和樣式設定會保存在本機</div>
+    </div>
+    <webview id="article" partition="persist:baha-reader" style="display:none"></webview>
+    <div id="diagnostic">等待開啟文章</div>
+  </section>
 </main>
 
-<footer>
-  巴哈閱讀器｜手動更新｜專注閱讀模式
-</footer>
+<footer>通知由你手動更新；關閉視窗會收至系統匣，按 Ctrl+Shift+B 可快速顯示或隱藏。</footer>
+<div id="bookmarkDialog" class="dialog-overlay" hidden>
+  <section class="bookmark-dialog" role="dialog" aria-modal="true" aria-labelledby="bookmarkDialogTitle">
+    <h2 id="bookmarkDialogTitle">加入書籤</h2>
+    <label>看板分類<input id="bookmarkCategory" maxlength="80" placeholder="例如：遊戲討論"></label>
+    <label>備註<textarea id="bookmarkNote" maxlength="500" placeholder="想記下的內容（可留空）"></textarea></label>
+    <div class="dialog-actions">
+      <button id="cancelBookmark" type="button">取消</button>
+      <button id="saveBookmark" type="button">儲存書籤</button>
+    </div>
+  </section>
+</div>
 
 <script>
-const notifications =
-  document.getElementById("notifications");
+const notifications = document.getElementById("notifications");
+const article = document.getElementById("article");
+const empty = document.getElementById("empty");
+const status = document.getElementById("status");
+const diagnostic = document.getElementById("diagnostic");
+const toggleButton = document.getElementById("toggleSidebar");
+const notificationPane = document.getElementById("notificationPane");
+const libraryPane = document.getElementById("libraryPane");
+const articleHeading = document.getElementById("articleHeading");
+const splitter = document.getElementById("splitter");
+const findBar = document.getElementById("findBar");
+const findInput = document.getElementById("findInput");
+const findResult = document.getElementById("findResult");
+const bookmarkDialog = document.getElementById("bookmarkDialog");
+const bookmarkCategory = document.getElementById("bookmarkCategory");
+const bookmarkNote = document.getElementById("bookmarkNote");
 
-const article =
-  document.getElementById("article");
-
-const empty =
-  document.getElementById("empty");
-
-const status =
-  document.getElementById("status");
-
-const diagnostic =
-  document.getElementById("diagnostic");
-
-const toggleButton =
-  document.getElementById("toggleSidebar");
-
+let appUiState = { sidebarHidden: false, sidebarWidth: 42, reminderMinutes: 0 };
+let activeTab = "notifications";
+let isDraggingSplitter = false;
+let currentThread = null;
+let currentFindRequest = 0;
+let pendingFilter = "";
+let pendingBookmark = null;
+let notificationsReady = false;
+let pendingNotificationUrl = null;
 let articleReady = false;
-let pendingUrl = null;
-let lastArticleUrl = "";
+let pendingArticleUrl = null;
+let readerStyleKey = null;
+let controlsCollapsed = localStorage.getItem("baha-reader:controls-collapsed") === "true";
+const storedReaderPrefs = loadJson("baha-reader:style", {});
+let readerPrefs = { fontSize: 16, dark: false, hideAds: false, ...(storedReaderPrefs && typeof storedReaderPrefs === "object" ? storedReaderPrefs : {}) };
+let historyItems = loadJson("baha-reader:history", []);
+let bookmarks = loadJson("baha-reader:bookmarks", []);
+if (!Array.isArray(historyItems)) historyItems = [];
+if (!Array.isArray(bookmarks)) bookmarks = [];
 
-function report(message) {
-  status.textContent = message;
+function loadJson(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value == null ? fallback : value;
+  } catch { return fallback; }
 }
-
+function saveJson(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+function report(message) { status.textContent = message; }
+function setControlsCollapsed(collapsed) {
+  controlsCollapsed = Boolean(collapsed);
+  document.body.classList.toggle("controls-collapsed", controlsCollapsed);
+  const button = document.getElementById("toggleControls");
+  button.textContent = controlsCollapsed ? "展開工具" : "收起工具";
+  button.title = controlsCollapsed ? "展開頂部與文章工具列" : "收起頂部與文章工具列";
+  localStorage.setItem("baha-reader:controls-collapsed", String(controlsCollapsed));
+}
 function getThreadUrl(raw) {
   try {
-    const u = new URL(raw, "https://forum.gamer.com.tw");
-
-    if (
-      u.hostname !== "forum.gamer.com.tw" ||
-      u.pathname.toLowerCase() !== "/c.php"
-    ) return null;
-
-    if (!u.searchParams.get("bsn") ||
-        !u.searchParams.get("snA")) return null;
-
-    return u.href;
-  } catch {
-    return null;
+    const url = new URL(raw, "https://forum.gamer.com.tw");
+    if (url.hostname !== "forum.gamer.com.tw" || url.pathname.toLowerCase() !== "/c.php") return null;
+    if (!url.searchParams.get("bsn") || !url.searchParams.get("snA")) return null;
+    return url.href;
+  } catch { return null; }
+}
+function getThreadInfo(raw) {
+  const url = new URL(raw);
+  const bsn = url.searchParams.get("bsn");
+  const snA = url.searchParams.get("snA");
+  return { key: `${bsn}:${snA}`, bsn, snA, floor: url.searchParams.get("sn") || "", url: url.href };
+}
+function formatDate(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function persistHistory() { saveJson("baha-reader:history", historyItems); }
+function persistBookmarks() { saveJson("baha-reader:bookmarks", bookmarks); }
+function syncUnreadCount() {
+  const unread = bookmarks.filter(item => !historyItems.some(read => read.key === item.key)).length;
+  document.getElementById("unreadCount").textContent = unread ? `${unread} 未讀` : "";
+}
+function updateBookmarkButton() {
+  if (!currentThread) { document.getElementById("bookmark").textContent = "收藏"; return; }
+  const saved = bookmarks.some(item => item.key === currentThread.key);
+  document.getElementById("bookmark").textContent = saved ? "取消收藏" : "收藏";
+  document.getElementById("bookmark").classList.toggle("active", saved);
+}
+function beginBookmark() {
+  if (!currentThread) return;
+  let title = `串文 ${currentThread.snA}`;
+  try { title = article.getTitle() || title; } catch {}
+  pendingBookmark = { ...currentThread, title };
+  bookmarkCategory.value = `看板 ${currentThread.bsn}`;
+  bookmarkNote.value = "";
+  bookmarkDialog.hidden = false;
+  bookmarkCategory.focus();
+}
+function finishBookmark() {
+  if (!pendingBookmark) return;
+  const item = {
+    ...pendingBookmark,
+    category: bookmarkCategory.value.trim(),
+    note: bookmarkNote.value.trim(),
+    savedAt: Date.now()
+  };
+  bookmarks = [item, ...bookmarks.filter(entry => entry.key !== item.key)];
+  persistBookmarks();
+  bookmarkDialog.hidden = true;
+  pendingBookmark = null;
+  updateBookmarkButton();
+  syncUnreadCount();
+  setSidebarHidden(false);
+  setActiveTab("bookmarks");
+  report("已加入書籤，已顯示在左側書籤清單");
+}
+function cancelBookmark() {
+  bookmarkDialog.hidden = true;
+  pendingBookmark = null;
+}
+function markRead(raw, title) {
+  const info = getThreadInfo(raw);
+  const prior = historyItems.find(item => item.key === info.key) || {};
+  const item = { ...prior, ...info, title: title || prior.title || `串文 ${info.snA}`, readAt: Date.now() };
+  historyItems = [item, ...historyItems.filter(entry => entry.key !== info.key)].slice(0, 200);
+  persistHistory();
+  syncUnreadCount();
+  if (activeTab === "history" || activeTab === "bookmarks") renderLibrary();
+}
+function updateReadTitle() {
+  if (!currentThread) return;
+  let title = "";
+  try { title = article.getTitle().trim(); } catch {}
+  if (!title || title === "forum.gamer.com.tw") title = `串文 ${currentThread.snA}`;
+  articleHeading.textContent = title;
+  markRead(currentThread.url, title);
+}
+function setActiveTab(tab) {
+  activeTab = tab;
+  for (const button of document.querySelectorAll("[data-tab]")) button.classList.toggle("active", button.dataset.tab === tab);
+  const isNotifications = tab === "notifications";
+  notificationPane.style.display = isNotifications ? "flex" : "none";
+  libraryPane.style.display = isNotifications ? "none" : "flex";
+  if (!isNotifications) renderLibrary();
+}
+function renderLibrary() {
+  libraryPane.replaceChildren();
+  const items = activeTab === "history" ? historyItems : bookmarks;
+  if (!items.length) {
+    const emptyMessage = document.createElement("div");
+    emptyMessage.className = "empty-list";
+    emptyMessage.textContent = activeTab === "history" ? "尚無閱讀紀錄" : "尚無書籤";
+    libraryPane.append(emptyMessage);
+    return;
+  }
+  for (const item of items) {
+    const read = historyItems.some(entry => entry.key === item.key);
+    const row = document.createElement("div");
+    row.className = "library-row";
+    const button = document.createElement("button");
+    button.className = "library-item";
+    const title = document.createElement("span");
+    title.className = "item-title";
+    title.textContent = item.title || `串文 ${item.snA}`;
+    const meta = document.createElement("span");
+    meta.className = "item-meta";
+    const badge = document.createElement("span");
+    badge.className = `badge${read ? "" : " unread"}`;
+    badge.textContent = read ? "已讀" : "未讀";
+    meta.append(badge, document.createTextNode(`看板 ${item.bsn} · 串文 ${item.snA}${item.floor ? ` · 樓層 ${item.floor}` : ""} · ${formatDate(item.readAt || item.savedAt)}`));
+    if (item.category || item.note) {
+      meta.append(document.createElement("br"));
+      meta.append(document.createTextNode([item.category && `分類：${item.category}`, item.note && `備註：${item.note}`].filter(Boolean).join(" · ")));
+    }
+    button.append(title, meta);
+    button.addEventListener("click", () => openThread(item.url));
+    row.append(button);
+    if (activeTab === "bookmarks") {
+      const removeButton = document.createElement("button");
+      removeButton.className = "remove-bookmark";
+      removeButton.textContent = "取消收藏";
+      removeButton.setAttribute("aria-label", `取消收藏：${item.title || `串文 ${item.snA}`}`);
+      removeButton.addEventListener("click", () => removeBookmark(item.key));
+      row.append(removeButton);
+    }
+    libraryPane.append(row);
   }
 }
-
+function removeBookmark(key) {
+  bookmarks = bookmarks.filter(item => item.key !== key);
+  persistBookmarks();
+  syncUnreadCount();
+  updateBookmarkButton();
+  renderLibrary();
+  report("已從書籤清單移除");
+}
+function setSidebarHidden(hidden) {
+  appUiState.sidebarHidden = Boolean(hidden);
+  document.body.classList.toggle("sidebar-hidden", appUiState.sidebarHidden);
+  toggleButton.textContent = appUiState.sidebarHidden ? "顯示通知" : "隱藏通知";
+  readerBridge.saveUiState({ sidebarHidden: appUiState.sidebarHidden, sidebarWidth: appUiState.sidebarWidth });
+}
+function setSidebarWidth(percent, save = true) {
+  appUiState.sidebarWidth = Math.min(70, Math.max(25, percent));
+  document.getElementById("left").style.width = `${appUiState.sidebarWidth}%`;
+  document.getElementById("left").style.flexBasis = `${appUiState.sidebarWidth}%`;
+  if (save) readerBridge.saveUiState({ sidebarWidth: appUiState.sidebarWidth, sidebarHidden: appUiState.sidebarHidden });
+}
+function dispatchFilter() {
+  pendingFilter = document.getElementById("notificationFilter").value;
+  try { notifications.send("baha:filter-notifications", pendingFilter); } catch {}
+}
+function loadNotificationPage(url) {
+  if (!notificationsReady) {
+    pendingNotificationUrl = url;
+    return;
+  }
+  pendingNotificationUrl = null;
+  notifications.loadURL(url).catch(error => {
+    if (error && (error.errno === -3 || error.code === "ERR_ABORTED")) return;
+    report("通知頁載入失敗");
+  });
+}
+function showFindBar() {
+  if (article.style.display === "none") return;
+  findBar.hidden = false;
+  findInput.focus();
+  findInput.select();
+}
+function findInArticle(forward = true) {
+  if (!findInput.value.trim()) return;
+  currentFindRequest = article.findInPage(findInput.value.trim(), {
+    forward,
+    findNext: currentFindRequest !== 0,
+    matchCase: false
+  });
+}
+function styleCss() {
+  const fontSize = Math.min(26, Math.max(13, Number(readerPrefs.fontSize) || 16));
+  const rules = [
+    `body, body * { font-size: ${fontSize}px !important; line-height: 1.7 !important; }`,
+    ".BH-lbox, .c-section__main, .c-article__content { max-width: 980px !important; margin-left: auto !important; margin-right: auto !important; }"
+  ];
+  if (readerPrefs.dark) rules.push("html, body { background: #1c2028 !important; color: #e5e8ed !important; } body *:not(img):not(video) { background-color: transparent; color: inherit; } a { color: #83baff !important; }");
+  if (readerPrefs.hideAds) rules.push("[id^='google_ads'], [class*='ad-banner'], [class*='advert'], iframe[src*='doubleclick'] { display: none !important; }");
+  return rules.join("\n");
+}
+async function applyReaderStyle() {
+  try {
+    if (readerStyleKey) await article.removeCSS(readerStyleKey).catch(() => {});
+    readerStyleKey = await article.insertCSS(styleCss());
+  } catch { readerStyleKey = null; }
+  document.getElementById("darkMode").classList.toggle("active", Boolean(readerPrefs.dark));
+  document.getElementById("hideAds").classList.toggle("active", Boolean(readerPrefs.hideAds));
+}
+function saveReaderStyle() {
+  saveJson("baha-reader:style", readerPrefs);
+  applyReaderStyle();
+}
 async function openThread(raw) {
   const target = getThreadUrl(raw);
-
-  if (!target) {
-    report("文章網址格式錯誤");
-    return;
-  }
-
-  lastArticleUrl = target;
-  pendingUrl = target;
-
+  if (!target) { report("無法開啟這個串文連結"); return; }
+  currentThread = getThreadInfo(target);
   empty.style.display = "none";
   article.style.display = "flex";
-
-  diagnostic.textContent = "文章：" + target;
-
-  report("準備載入文章");
-
-  if (articleReady) {
-    await loadArticle(target);
-  }
-}
-
-async function loadArticle(url) {
+  diagnostic.textContent = target;
+  articleHeading.textContent = `看板 ${currentThread.bsn} · 串文 ${currentThread.snA}`;
+  updateBookmarkButton();
+  markRead(target);
+  updateNavigationButtons();
   if (!articleReady) {
-    pendingUrl = url;
+    pendingArticleUrl = target;
+    report("閱讀區準備中…");
     return;
   }
-
-  report("正在載入文章...");
-
+  report("正在載入文章…");
   try {
-    await article.loadURL(url);
-    report("文章載入成功");
-    diagnostic.textContent = article.getURL();
+    await article.loadURL(target);
   } catch (error) {
-    report("載入失敗");
+    report("文章載入失敗");
     diagnostic.textContent = error.message;
   }
 }
-
-article.addEventListener("dom-ready", async () => {
-  articleReady = true;
-  report("閱讀器已準備");
-
-  if (pendingUrl) {
-    const url = pendingUrl;
-    pendingUrl = null;
-    await loadArticle(url);
+function updateNavigationButtons() {
+  let canGoBack = false;
+  let canGoForward = false;
+  if (articleReady) {
+    try { canGoBack = article.canGoBack(); canGoForward = article.canGoForward(); } catch {}
   }
-});
-
-article.addEventListener("did-finish-load", () => {
-  report("文章已載入");
-});
-
-article.addEventListener("did-fail-load", event => {
-  if (event.errorCode === -3) return;
-
-  report("載入失敗：" + event.errorDescription);
-});
-
-// 左側通知連結
-function handleNavigation(raw) {
-  const target = getThreadUrl(raw);
-  if (target) openThread(target);
+  document.getElementById("back").disabled = !canGoBack;
+  document.getElementById("forward").disabled = !canGoForward;
+  const hasArticle = articleReady && article.style.display !== "none";
+  for (const id of ["reloadArticle", "copyLink", "openExternal", "fontDown", "fontUp", "darkMode", "hideAds", "scrollTop", "scrollBottom", "toggleFind"]) {
+    document.getElementById(id).disabled = !hasArticle;
+  }
+  document.getElementById("bookmark").disabled = !hasArticle || !currentThread;
 }
 
-notifications.addEventListener("console-message", event => {
-  const msg = event.message || "";
-
-  if (msg.startsWith("BAHA_THREAD:")) {
-    handleNavigation(msg.substring(12));
-  }
-});
-
-notifications.addEventListener("will-navigate", event => {
-  handleNavigation(event.url);
-});
-
-notifications.addEventListener("did-navigate-in-page", event => {
-  handleNavigation(event.url);
-});
-
 notifications.addEventListener("dom-ready", () => {
-  notifications.executeJavaScript(`
-    (() => {
-      if (window.__bahaCapture) return;
-      window.__bahaCapture = true;
-
-      document.addEventListener("click", event => {
-        const a = event.target.closest("a");
-        if (!a || !a.href) return;
-
-        try {
-          const u = new URL(a.href);
-
-          if (
-            u.hostname === "forum.gamer.com.tw" &&
-            u.pathname.toLowerCase() === "/c.php"
-          ) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            console.log("BAHA_THREAD:" + u.href);
-          }
-        } catch {}
-      }, true);
-    })();
-  `).catch(console.error);
-});
-
-// 收起 / 展開通知欄
-toggleButton.addEventListener("click", () => {
-  const hidden = document.body.classList.toggle(
-    "sidebar-hidden"
-  );
-
-  toggleButton.textContent = hidden
-    ? "▶ 展開通知"
-    : "◀ 收起通知";
-});
-
-// 手動更新
-document.getElementById("refresh").onclick = () => {
-  notifications.reload();
-  report("更新通知中");
-};
-
-// 通知首頁
-document.getElementById("home").onclick = () => {
-  notifications.loadURL("https://www.gamer.com.tw/");
-};
-
-// 返回文章
-document.getElementById("back").onclick = () => {
-  if (article.canGoBack()) {
-    article.goBack();
-  } else if (lastArticleUrl) {
-    openThread(lastArticleUrl);
+  notificationsReady = true;
+  if (pendingNotificationUrl) {
+    loadNotificationPage(pendingNotificationUrl);
+    return;
   }
-};
+  try { if (pendingFilter) notifications.send("baha:filter-notifications", pendingFilter); } catch {}
+  report("通知頁已就緒");
+});
+notifications.addEventListener("did-finish-load", () => report("通知頁已載入"));
+notifications.addEventListener("did-fail-load", event => {
+  if (event.errorCode === -3) return;
+  report(`通知頁載入失敗：${event.errorDescription}`);
+});
+notifications.addEventListener("ipc-message", event => {
+  if (event.channel === "baha-thread" && event.args && event.args[0]) openThread(event.args[0]);
+});
+notifications.addEventListener("will-navigate", event => {
+  const target = getThreadUrl(event.url);
+  if (!target) return;
+  event.preventDefault();
+  openThread(target);
+});
 
+article.addEventListener("did-start-loading", () => report("正在載入文章…"));
+article.addEventListener("dom-ready", async () => {
+  articleReady = true;
+  updateNavigationButtons();
+  if (!pendingArticleUrl) return;
+  const url = pendingArticleUrl;
+  pendingArticleUrl = null;
+  report("正在載入文章…");
+  try {
+    await article.loadURL(url);
+  } catch (error) {
+    report("文章載入失敗");
+    diagnostic.textContent = error.message;
+  }
+});
+article.addEventListener("did-finish-load", () => {
+  report("文章已載入");
+  diagnostic.textContent = article.getURL();
+  updateReadTitle();
+  updateBookmarkButton();
+  updateNavigationButtons();
+  applyReaderStyle();
+});
+article.addEventListener("did-fail-load", event => {
+  if (event.errorCode === -3) return;
+  report(`載入失敗：${event.errorDescription}`);
+});
+function handleArticleNavigation() {
+  if (!articleReady) return;
+  const target = getThreadUrl(article.getURL());
+  if (target) {
+    currentThread = getThreadInfo(target);
+    markRead(target);
+    updateBookmarkButton();
+    articleHeading.textContent = `看板 ${currentThread.bsn} · 串文 ${currentThread.snA}`;
+  } else if (article.getURL() !== "about:blank") {
+    currentThread = null;
+    updateBookmarkButton();
+  }
+  updateNavigationButtons();
+}
+article.addEventListener("did-navigate", handleArticleNavigation);
+article.addEventListener("did-navigate-in-page", handleArticleNavigation);
+article.addEventListener("ipc-message", event => {
+  if (event.channel === "baha-thread" && event.args && event.args[0]) openThread(event.args[0]);
+  if (event.channel === "baha-find-shortcut") showFindBar();
+});
+article.addEventListener("found-in-page", event => {
+  const result = event.result;
+  findResult.textContent = result.matches ? `${result.activeMatchOrdinal}/${result.matches}` : "找不到";
+});
+
+document.getElementById("toggleSidebar").addEventListener("click", () => setSidebarHidden(!appUiState.sidebarHidden));
+document.getElementById("toggleControls").addEventListener("click", () => setControlsCollapsed(!controlsCollapsed));
+document.getElementById("refreshNotifications").addEventListener("click", () => {
+  if (!notificationsReady) {
+    loadNotificationPage("https://www.gamer.com.tw/");
+    return;
+  }
+  try { notifications.reload(); } catch { loadNotificationPage("https://www.gamer.com.tw/"); }
+  report("正在更新通知…");
+});
+document.getElementById("notificationHome").addEventListener("click", () => loadNotificationPage("https://www.gamer.com.tw/"));
+document.getElementById("back").addEventListener("click", () => { if (article.canGoBack()) article.goBack(); });
+document.getElementById("forward").addEventListener("click", () => { if (article.canGoForward()) article.goForward(); });
+document.getElementById("reloadArticle").addEventListener("click", () => article.reload());
+document.getElementById("copyLink").addEventListener("click", async () => {
+  const url = article.getURL();
+  if (url && url !== "about:blank") { await readerBridge.copyText(url); report("已複製文章連結"); }
+});
+document.getElementById("openExternal").addEventListener("click", () => {
+  const url = article.getURL();
+  if (url && url !== "about:blank") readerBridge.openExternal(url);
+});
+document.getElementById("bookmark").addEventListener("click", () => {
+  if (!currentThread) return;
+  const existing = bookmarks.find(item => item.key === currentThread.key);
+  if (existing) {
+    bookmarks = bookmarks.filter(item => item.key !== currentThread.key);
+    persistBookmarks();
+    updateBookmarkButton();
+    syncUnreadCount();
+    setSidebarHidden(false);
+    setActiveTab("bookmarks");
+    report("已移除書籤");
+  } else {
+    beginBookmark();
+    return;
+  }
+});
+document.getElementById("saveBookmark").addEventListener("click", finishBookmark);
+document.getElementById("cancelBookmark").addEventListener("click", cancelBookmark);
+bookmarkDialog.addEventListener("click", event => { if (event.target === bookmarkDialog) cancelBookmark(); });
+bookmarkDialog.addEventListener("keydown", event => { if (event.key === "Escape") cancelBookmark(); });
+document.getElementById("fontDown").addEventListener("click", () => { readerPrefs.fontSize = Math.max(13, Number(readerPrefs.fontSize || 16) - 1); saveReaderStyle(); });
+document.getElementById("fontUp").addEventListener("click", () => { readerPrefs.fontSize = Math.min(26, Number(readerPrefs.fontSize || 16) + 1); saveReaderStyle(); });
+document.getElementById("darkMode").addEventListener("click", () => { readerPrefs.dark = !readerPrefs.dark; saveReaderStyle(); });
+document.getElementById("hideAds").addEventListener("click", () => { readerPrefs.hideAds = !readerPrefs.hideAds; saveReaderStyle(); });
+document.getElementById("scrollTop").addEventListener("click", () => article.send("baha:reader-command", "top"));
+document.getElementById("scrollBottom").addEventListener("click", () => article.send("baha:reader-command", "bottom"));
+document.getElementById("toggleFind").addEventListener("click", showFindBar);
+document.getElementById("findNext").addEventListener("click", () => findInArticle(true));
+document.getElementById("findPrevious").addEventListener("click", () => findInArticle(false));
+document.getElementById("closeFind").addEventListener("click", () => {
+  findBar.hidden = true;
+  article.stopFindInPage("clearSelection");
+  currentFindRequest = 0;
+});
+findInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") findInArticle(!event.shiftKey);
+  if (event.key === "Escape") document.getElementById("closeFind").click();
+});
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    showFindBar();
+  }
+  if (event.key === "Escape" && isDraggingSplitter) finishSplitterDrag();
+});
+for (const button of document.querySelectorAll("[data-tab]")) button.addEventListener("click", () => setActiveTab(button.dataset.tab));
+
+let filterTimer = null;
+document.getElementById("notificationFilter").addEventListener("input", () => {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(dispatchFilter, 180);
+});
+document.getElementById("reminder").addEventListener("change", async event => {
+  appUiState.reminderMinutes = Number(event.target.value);
+  await readerBridge.setReminder(appUiState.reminderMinutes);
+  report(appUiState.reminderMinutes ? `已開啟每 ${appUiState.reminderMinutes} 分鐘手動更新提醒` : "已關閉更新提醒");
+});
+
+function moveSplitter(event) {
+  if (!isDraggingSplitter) return;
+  const mainBounds = document.querySelector("main").getBoundingClientRect();
+  setSidebarWidth((event.clientX - mainBounds.left) / mainBounds.width * 100, false);
+}
+function finishSplitterDrag() {
+  if (!isDraggingSplitter) return;
+  isDraggingSplitter = false;
+  splitter.classList.remove("dragging");
+  document.body.style.cursor = "";
+  readerBridge.saveUiState({ sidebarWidth: appUiState.sidebarWidth, sidebarHidden: appUiState.sidebarHidden });
+  window.removeEventListener("pointermove", moveSplitter);
+  window.removeEventListener("pointerup", finishSplitterDrag);
+  window.removeEventListener("pointercancel", finishSplitterDrag);
+}
+splitter.addEventListener("pointerdown", event => {
+  isDraggingSplitter = true;
+  splitter.classList.add("dragging");
+  document.body.style.cursor = "col-resize";
+  splitter.setPointerCapture(event.pointerId);
+  window.addEventListener("pointermove", moveSplitter);
+  window.addEventListener("pointerup", finishSplitterDrag);
+  window.addEventListener("pointercancel", finishSplitterDrag);
+});
+splitter.addEventListener("keydown", event => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  setSidebarWidth(appUiState.sidebarWidth + (event.key === "ArrowRight" ? 2 : -2));
+});
+splitter.addEventListener("dblclick", () => setSidebarWidth(42));
+
+readerBridge.onCollapseSidebar(() => setSidebarHidden(true));
+setControlsCollapsed(controlsCollapsed);
+readerBridge.getState().then(saved => {
+  appUiState = { ...appUiState, ...saved };
+  setSidebarWidth(appUiState.sidebarWidth, false);
+  setSidebarHidden(appUiState.sidebarHidden);
+  document.getElementById("reminder").value = String(appUiState.reminderMinutes || 0);
+}).catch(() => {});
+
+article.src = "about:blank";
+pendingNotificationUrl = "https://www.gamer.com.tw/";
+notifications.src = "about:blank";
+updateNavigationButtons();
+syncUnreadCount();
 </script>
-
 </body>
 </html>

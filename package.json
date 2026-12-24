@@ -23,6 +23,8 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "webview-preload.js",
       "index.html",
       "package.json"
     ],
