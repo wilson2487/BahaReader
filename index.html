@@ -1,0 +1,403 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巴哈通知閱讀器</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Microsoft JhengHei", sans-serif;
+  background: #171a21;
+  color: #eee;
+}
+
+header {
+  height: 48px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: #252a34;
+  border-bottom: 1px solid #383e49;
+}
+
+header strong {
+  color: #f0ae59;
+  white-space: nowrap;
+}
+
+button {
+  background: #343b48;
+  color: white;
+  border: 0;
+  padding: 8px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #4a5668;
+}
+
+#status {
+  margin-left: auto;
+  font-size: 11px;
+  color: #f0ae59;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#left {
+  width: 42%;
+  flex-shrink: 0;
+  border-right: 2px solid #383e49;
+  transition: width 0.2s ease;
+  overflow: hidden;
+}
+
+#right {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-title {
+  height: 36px;
+  min-height: 36px;
+  padding: 10px;
+  background: #20252e;
+  font-size: 13px;
+}
+
+webview {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: white;
+}
+
+#empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #999;
+  text-align: center;
+  line-height: 2;
+}
+
+#diagnostic {
+  background: #20252e;
+  color: #ccc;
+  font-size: 11px;
+  padding: 9px;
+  max-height: 55px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  height: 26px;
+  min-height: 26px;
+  padding: 6px 10px;
+  background: #252a34;
+  color: #999;
+  font-size: 11px;
+}
+
+/* 收起通知欄 */
+body.sidebar-hidden #left {
+  display: none;
+}
+
+body.sidebar-hidden #right {
+  width: 100%;
+}
+
+/* 專注閱讀模式 */
+body.sidebar-hidden #diagnostic {
+  display: none;
+}
+
+#toggleSidebar {
+  background: #9b692f;
+  font-weight: bold;
+}
+
+#test {
+  background: #343b48;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <strong>🔔 巴哈閱讀器</strong>
+
+  <button id="toggleSidebar">◀ 收起通知</button>
+  <button id="refresh">↻ 更新</button>
+  <button id="home">通知首頁</button>
+  <button id="back">← 返回</button>
+
+  <span id="status">初始化中</span>
+</header>
+
+<main>
+
+<section id="left" class="panel">
+  <div class="panel-title">🔔 通知中心</div>
+
+  <webview
+    id="notifications"
+    partition="persist:baha-reader"
+    src="https://www.gamer.com.tw/">
+  </webview>
+</section>
+
+<section id="right" class="panel">
+  <div class="panel-title">📖 串文閱讀</div>
+
+  <div id="empty">
+    <div style="font-size:42px">📬</div>
+    <div>等待選擇通知</div>
+    <div>文章將顯示在這裡</div>
+  </div>
+
+  <webview
+    id="article"
+    partition="persist:baha-reader"
+    src="about:blank"
+    style="display:none">
+  </webview>
+
+  <div id="diagnostic">
+    等待文章網址
+  </div>
+</section>
+
+</main>
+
+<footer>
+  巴哈閱讀器｜手動更新｜專注閱讀模式
+</footer>
+
+<script>
+const notifications =
+  document.getElementById("notifications");
+
+const article =
+  document.getElementById("article");
+
+const empty =
+  document.getElementById("empty");
+
+const status =
+  document.getElementById("status");
+
+const diagnostic =
+  document.getElementById("diagnostic");
+
+const toggleButton =
+  document.getElementById("toggleSidebar");
+
+let articleReady = false;
+let pendingUrl = null;
+let lastArticleUrl = "";
+
+function report(message) {
+  status.textContent = message;
+}
+
+function getThreadUrl(raw) {
+  try {
+    const u = new URL(raw, "https://forum.gamer.com.tw");
+
+    if (
+      u.hostname !== "forum.gamer.com.tw" ||
+      u.pathname.toLowerCase() !== "/c.php"
+    ) return null;
+
+    if (!u.searchParams.get("bsn") ||
+        !u.searchParams.get("snA")) return null;
+
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+async function openThread(raw) {
+  const target = getThreadUrl(raw);
+
+  if (!target) {
+    report("文章網址格式錯誤");
+    return;
+  }
+
+  lastArticleUrl = target;
+  pendingUrl = target;
+
+  empty.style.display = "none";
+  article.style.display = "flex";
+
+  diagnostic.textContent = "文章：" + target;
+
+  report("準備載入文章");
+
+  if (articleReady) {
+    await loadArticle(target);
+  }
+}
+
+async function loadArticle(url) {
+  if (!articleReady) {
+    pendingUrl = url;
+    return;
+  }
+
+  report("正在載入文章...");
+
+  try {
+    await article.loadURL(url);
+    report("文章載入成功");
+    diagnostic.textContent = article.getURL();
+  } catch (error) {
+    report("載入失敗");
+    diagnostic.textContent = error.message;
+  }
+}
+
+article.addEventListener("dom-ready", async () => {
+  articleReady = true;
+  report("閱讀器已準備");
+
+  if (pendingUrl) {
+    const url = pendingUrl;
+    pendingUrl = null;
+    await loadArticle(url);
+  }
+});
+
+article.addEventListener("did-finish-load", () => {
+  report("文章已載入");
+});
+
+article.addEventListener("did-fail-load", event => {
+  if (event.errorCode === -3) return;
+
+  report("載入失敗：" + event.errorDescription);
+});
+
+// 左側通知連結
+function handleNavigation(raw) {
+  const target = getThreadUrl(raw);
+  if (target) openThread(target);
+}
+
+notifications.addEventListener("console-message", event => {
+  const msg = event.message || "";
+
+  if (msg.startsWith("BAHA_THREAD:")) {
+    handleNavigation(msg.substring(12));
+  }
+});
+
+notifications.addEventListener("will-navigate", event => {
+  handleNavigation(event.url);
+});
+
+notifications.addEventListener("did-navigate-in-page", event => {
+  handleNavigation(event.url);
+});
+
+notifications.addEventListener("dom-ready", () => {
+  notifications.executeJavaScript(`
+    (() => {
+      if (window.__bahaCapture) return;
+      window.__bahaCapture = true;
+
+      document.addEventListener("click", event => {
+        const a = event.target.closest("a");
+        if (!a || !a.href) return;
+
+        try {
+          const u = new URL(a.href);
+
+          if (
+            u.hostname === "forum.gamer.com.tw" &&
+            u.pathname.toLowerCase() === "/c.php"
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            console.log("BAHA_THREAD:" + u.href);
+          }
+        } catch {}
+      }, true);
+    })();
+  `).catch(console.error);
+});
+
+// 收起 / 展開通知欄
+toggleButton.addEventListener("click", () => {
+  const hidden = document.body.classList.toggle(
+    "sidebar-hidden"
+  );
+
+  toggleButton.textContent = hidden
+    ? "▶ 展開通知"
+    : "◀ 收起通知";
+});
+
+// 手動更新
+document.getElementById("refresh").onclick = () => {
+  notifications.reload();
+  report("更新通知中");
+};
+
+// 通知首頁
+document.getElementById("home").onclick = () => {
+  notifications.loadURL("https://www.gamer.com.tw/");
+};
+
+// 返回文章
+document.getElementById("back").onclick = () => {
+  if (article.canGoBack()) {
+    article.goBack();
+  } else if (lastArticleUrl) {
+    openThread(lastArticleUrl);
+  }
+};
+
+</script>
+
+</body>
+</html>

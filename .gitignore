@@ -1,0 +1,15 @@
+node_modules/
+dist/
+release/
+out/
+.cache/
+
+.env
+.env.*
+
+*.log
+.DS_Store
+
+# Electron 使用者資料
+userData/
+```

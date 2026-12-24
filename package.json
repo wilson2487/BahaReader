@@ -1,0 +1,46 @@
+
+{
+  "name": "baha-reader",
+  "version": "1.0.0",
+  "description": "巴哈姆特桌面串文閱讀器",
+  "main": "main.js",
+  "author": "BahaReader",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis",
+    "build:portable": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "35.7.5",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.bahareader.desktop",
+    "productName": "巴哈閱讀器",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "巴哈閱讀器"
+    },
+    "portable": {
+      "artifactName": "BahaReader-Portable.exe"
+    }
+  }
+}
